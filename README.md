@@ -1,8 +1,11 @@
-# CS4.406 Assignment 1 — Lexical & Semantic Retrieval on MIND and EB-NeRD
+# CS4.406 Assignments 1 & 2 — News Recommendation on MIND and EB-NeRD
 
 A reproducible pipeline that ranks candidate articles in an impression by click
-likelihood, using BM25 over article text and embedding similarity over click
-history, with a sliced, bootstrapped evaluation harness.
+likelihood. Assignment 1 covers retrieval (BM25 over article text, embedding
+similarity over click history) with a sliced, bootstrapped evaluation harness.
+Assignment 2 adds behavioural features, GBDT/MLP re-rankers, an NRMS baseline
+with a popularity/freshness extension, and a serving and scale analysis; its
+write-up is `reports/design_note/design_note_a2.pdf`.
 
 **Repository:** <https://github.com/Zenith053/Assignment1-IRE>
 ```bash
@@ -56,7 +59,8 @@ silently faked.
 
 ## Scale
 
-`config/ebnerd.yaml` has `scale: demo`. Change it to `small` to rerun at ~10×.
+`config/ebnerd.yaml` has `scale: small` (Assignment 2). The Assignment 1 results
+below were produced at `scale: demo`; set it back to `demo` to reproduce them.
 
 ## Results (held-out split, evaluated in full)
 
@@ -88,6 +92,34 @@ the analysis is in `reports/design_note.md`.
 
 The two Codabench figures were produced before the truncation window was removed
 and have not been resubmitted.
+
+## Codabench leaderboards
+
+Both hidden test sets are unlabelled and scored only by Codabench: MIND
+competition 13967 (`MINDlarge_test`, 2,370,727 impressions) and EB-NeRD
+competition 2469 (`ebnerd_testset`, 13,536,710 impressions).
+
+Our best score on each leaderboard:
+
+| Dataset | Model | AUC | MRR | nDCG@5 | nDCG@10 | Rank |
+|---|---|---|---|---|---|---|
+| MIND | semantic retrieval, top-5 similarity pooling | **0.6567** | 0.3235 | 0.3495 | 0.4054 | 33 |
+| EB-NeRD | NRMS + freshness | **0.6411** | 0.4131 | 0.4689 | 0.5294 | 113 |
+
+### MIND
+
+Submission history and leaderboard row (AUC 0.6567)
+
+<img src="reports/MIND_submission.png" width="700" alt="MIND submission history">
+<img src="reports/MIND_leaderboard.png" width="700" alt="MIND leaderboard row">
+
+### EB-NeRD
+
+Submission, leaderboard row (AUC 0.6411) and per-day breakdown
+
+<img src="reports/design_note/screenshots/ebnerd_submission.png" width="700" alt="EB-NeRD submission">
+<img src="reports/design_note/screenshots/ebnerd_leaderboard.png" width="700" alt="EB-NeRD leaderboard row">
+<img src="reports/design_note/screenshots/ebnerd_detailed_results.png" width="700" alt="EB-NeRD per-day results">
 
 ## Known limitations
 
