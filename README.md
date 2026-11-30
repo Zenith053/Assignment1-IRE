@@ -1,11 +1,13 @@
-# CS4.406 Assignments 1 & 2 — News Recommendation on MIND and EB-NeRD
+# News Recommendation on MIND and EB-NeRD
 
-A reproducible pipeline that ranks candidate articles in an impression by click
-likelihood. Assignment 1 covers retrieval (BM25 over article text, embedding
-similarity over click history) with a sliced, bootstrapped evaluation harness.
-Assignment 2 adds behavioural features, GBDT/MLP re-rankers, an NRMS baseline
-with a popularity/freshness extension, and a serving and scale analysis; its
-write-up is `reports/design_note/design_note_a2.pdf`.
+A reproducible two-stage news recommender that ranks the articles shown in an
+impression by click likelihood. Stage 1 retrieves candidates with BM25 over
+article text and embedding similarity over the user's click history. Stage 2
+re-ranks them with behavioural features (GBDT/MLP re-rankers) and with NRMS,
+extended with popularity and freshness signals. Everything is evaluated on
+strict temporal splits with leakage tests, sliced metrics and bootstrap
+confidence intervals, and the system is profiled for serving latency, memory,
+cost and 10× scale. The full write-up is in `reports/design_note/`.
 
 **Repository:** <https://github.com/Zenith053/Assignment1-IRE>
 ```bash
@@ -59,8 +61,8 @@ silently faked.
 
 ## Scale
 
-`config/ebnerd.yaml` has `scale: small` (Assignment 2). The Assignment 1 results
-below were produced at `scale: demo`; set it back to `demo` to reproduce them.
+`config/ebnerd.yaml` has `scale: small`. The retrieval results below were
+produced at `scale: demo`; set it back to `demo` to reproduce them.
 
 ## Results (held-out split, evaluated in full)
 
@@ -93,6 +95,21 @@ the analysis is in `reports/design_note.md`.
 The two Codabench figures were produced before the truncation window was removed
 and have not been resubmitted.
 
+## Re-ranker results (EB-NeRD small, held-out test split)
+
+The LightGBM LambdaMART re-ranker over 30 causal click-log features reaches
+**AUC 0.7499** [0.745, 0.755] on 10,000 test impressions, against 0.5296 for the
+semantic scorer on the same impressions (paired gain +0.220 [+0.213, +0.228]).
+
+| Scorer | AUC | MRR | nDCG@5 | nDCG@10 |
+|---|---|---|---|---|
+| Semantic (stage-1) | 0.5296 | 0.3370 | 0.3716 | 0.4538 |
+| **GBDT (LambdaMART)** | **0.7499** | 0.5226 | 0.5831 | 0.6208 |
+
+Its strongest features are trailing click counts (`rolling_clicks_24h`), which the
+unlabelled Codabench test set cannot provide, so the leaderboard submission is the
+click-free NRMS + freshness model below. Full numbers are in `reports/rerank_ebnerd.json`.
+
 ## Codabench leaderboards
 
 Both hidden test sets are unlabelled and scored only by Codabench: MIND
@@ -108,18 +125,15 @@ Our best score on each leaderboard:
 
 ### MIND
 
-Submission history and leaderboard row (AUC 0.6567)
+Leaderboard (AUC 0.6567, rank 33); our row, `wizard_king`, is highlighted.
 
-<img src="reports/MIND_submission.png" width="700" alt="MIND submission history">
-<img src="reports/MIND_leaderboard.png" width="700" alt="MIND leaderboard row">
+<img src="reports/MIND_leaderboard.png" width="700" alt="MIND leaderboard, wizard_king row highlighted">
 
 ### EB-NeRD
 
-Submission, leaderboard row (AUC 0.6411) and per-day breakdown
+Leaderboard row (AUC 0.6411, rank 113).
 
-<img src="reports/design_note/screenshots/ebnerd_submission.png" width="700" alt="EB-NeRD submission">
 <img src="reports/design_note/screenshots/ebnerd_leaderboard.png" width="700" alt="EB-NeRD leaderboard row">
-<img src="reports/design_note/screenshots/ebnerd_detailed_results.png" width="700" alt="EB-NeRD per-day results">
 
 ## Known limitations
 
@@ -129,7 +143,7 @@ Submission, leaderboard row (AUC 0.6411) and per-day breakdown
 - The `circulating` candidate pool is derived from the evaluation split, so it
   is an optimistic bound rather than a deployable filter. Reported alongside
   the honest full-catalogue number.
-- `recall_at_k` (Q2.4/Q3.4) still measures mean-pooled semantic similarity;
+- `recall_at_k` still measures mean-pooled semantic similarity;
   top-5 pooling is only wired into the ranking harness and submissions so far,
   because it yields no single query vector for FAISS to index — retrieving under
   it needs one ANN query per history click, merged.
